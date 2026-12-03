@@ -1,0 +1,406 @@
+@startuml score7-mvc
+' Flip 7 Score Tracker (score7): class diagram grouped by Model / View / Controller
+
+title Flip 7 Score Tracker: Model-View-Controller Architecture
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam defaultFontName Arial
+skinparam package {
+  FontSize 16
+  FontStyle bold
+}
+hide empty members
+
+' ===================================================================
+'  VIEW: FXML layouts + stylesheet (src/main/resources/.../score7)
+' ===================================================================
+package "VIEW  (FXML + CSS)" as ViewLayer #E8F5E9 {
+  class "menu-view.fxml" as MenuView << (V,#66BB6A) FXML >> {
+    Play button -> #onPlay
+    History button -> #onHistory
+  }
+  class "add-players-view.fxml" as AddPlayersView << (V,#66BB6A) FXML >> {
+    playerList : VBox
+    scrollPane : ScrollPane
+    errorLabel : Label
+    overlay : StackPane
+    deleteNameLabel : Label
+    --
+    #onBack  #onDone  #onAddPlayer
+    #onConfirmDelete  #onCancelDelete
+  }
+  class "score-tracker-view.fxml" as ScoreTrackerView << (V,#66BB6A) FXML >> {
+    roundLabel : Label
+    playerList : VBox
+    overlay : StackPane
+    dialogTitle / dialogText : Label
+    confirmButton : Button
+    --
+    #onNextRound  #onEndGame
+    #onConfirm  #onCancel
+  }
+  class "scoring-view.fxml" as ScoringView << (V,#66BB6A) FXML >> {
+    nameLabel / scoreLabel / flip7Label : Label
+    errorLabel : Label
+    cardGrid : GridPane
+    bustToggle / freezeToggle : ToggleButton
+    --
+    #onBust  #onFreeze  #onDone
+  }
+  class "final-scores-view.fxml" as FinalScoresView << (V,#66BB6A) FXML >> {
+    winnerLabel : Label
+    errorLabel : Label
+    scoreList : VBox
+    --
+    #onNewGame  #onExit
+  }
+  class "history-view.fxml" as HistoryView << (V,#66BB6A) FXML >> {
+    gameList : VBox
+    errorLabel : Label
+    overlay : StackPane
+    detailTitle / detailText : Label
+    --
+    #onBack  #onConfirmDelete  #onCancelDelete
+  }
+  class "style.css" as StyleCss << (S,#A5D6A7) CSS >>
+}
+
+' ===================================================================
+'  CONTROLLER: application/navigation controller + screen controllers
+' ===================================================================
+package "CONTROLLER" as ControllerLayer #E3F2FD {
+
+  class Main {
+    + {static} main(args : String[]) : void
+  }
+
+  class SceneManager {
+    + {static} MENU : String
+    + {static} ADD_PLAYERS : String
+    + {static} SCORE_TRACKER : String
+    + {static} SCORING : String
+    + {static} FINAL_SCORES : String
+    + {static} HISTORY : String
+    - {static} WIDTH : double
+    - {static} HEIGHT : double
+    - {static} stage : Stage
+    - {static} game : Flip7Core
+    - {static} pendingNames : List<String>
+    - {static} history : HistoryStore
+    - {static} lastSaveError : String
+    --
+    + start(primaryStage : Stage) : void
+    + {static} switchTo(fxml : String) : T
+    + {static} getGame() : Flip7Core
+    + {static} setGame(newGame : Flip7Core) : void
+    + {static} getPendingNames() : List<String>
+    + {static} setPendingNames(names : List<String>) : void
+    + {static} getHistory() : HistoryStore
+    + {static} saveFinishedGame() : boolean
+    + {static} getLastSaveError() : String
+  }
+
+  package "edu.utsa.cs3443.score7.controllers" as ctrlPkg #FFFFFF {
+    class MenuController {
+      - onPlay() : void
+      - onHistory() : void
+    }
+
+    class AddPlayersController {
+      - {static} MAX_NAME_LENGTH : int = 14
+      - pendingDelete : HBox
+      --
+      - initialize() : void
+      - onAddPlayer() : void
+      - onBack() : void
+      - onDone() : void
+      - onConfirmDelete() : void
+      - onCancelDelete() : void
+      - addRow(name : String) : TextField
+      - askDelete(row : HBox) : void
+      - closeOverlay() : void
+    }
+
+    class ScoreTrackerController {
+      - game : Flip7Core
+      - pendingAction : Runnable
+      --
+      - initialize() : void
+      - refresh() : void
+      - playerRow(p : Player) : Button
+      - {static} statusText(p : Player) : String
+      - onNextRound() : void
+      - onEndGame() : void
+      - onConfirm() : void
+      - onCancel() : void
+      - advanceRound() : void
+      - finishGame() : void
+      - showDialog(title, text, confirmText : String, action : Runnable) : void
+      - closeDialog() : void
+    }
+
+    class ScoringController {
+      - {static} GRID : Cards[]
+      - {static} NUMBER_COLORS : String[]
+      - {static} COLUMNS : int = 4
+      - buttons : Map<Cards, ToggleButton>
+      - game : Flip7Core
+      - playerName : String
+      --
+      - initialize() : void
+      + setPlayer(name : String) : void
+      - onCardToggled(card : Cards, button : ToggleButton) : void
+      - onBust() : void
+      - onFreeze() : void
+      - setStatus(status : Player.Status) : void
+      - onDone() : void
+      - refresh() : void
+      - {static} cardLabel(card : Cards) : String
+    }
+
+    class FinalScoresController {
+      - initialize() : void
+      - onNewGame() : void
+      - onExit() : void
+    }
+
+    class HistoryController {
+      - {static} DATE : DateTimeFormatter
+      - {static} TIME : DateTimeFormatter
+      - store : HistoryStore
+      - selected : GameRecord
+      --
+      - initialize() : void
+      - refresh() : void
+      - gameRow(g : GameRecord) : Button
+      - showDetails(g : GameRecord) : void
+      - onConfirmDelete() : void
+      - onCancelDelete() : void
+      - onBack() : void
+      - closeOverlay() : void
+    }
+  }
+}
+
+' ===================================================================
+'  MODEL: game rules / scoring engine + persistence
+' ===================================================================
+package "MODEL" as ModelLayer #FFF3E0 {
+
+  package "edu.utsa.cs3443.score7.score7core" as corePkg #FFFFFF {
+    class Flip7Core {
+      + {static} DEFAULT_TARGET_SCORE : int = 200
+      + {static} DEFAULT_FLIP_7_SIZE : int = 7
+      + {static} DEFAULT_FLIP_7_BONUS : int = 15
+      - players : List<Player>
+      - targetScore : int
+      - flip7Size : int
+      - flip7Bonus : int
+      - round : int
+      - winner : Player
+      - gameOver : boolean
+      --
+      + Flip7Core()
+      + Flip7Core(targetScore : int)
+      + Flip7Core(targetScore : int, flip7Size : int, flip7Bonus : int)
+      + addPlayer(name : String) : void
+      + addCard(name : String, card : Cards) : CardResult
+      + removeCard(name : String, card : Cards) : void
+      + stay(name : String) : void
+      + bust(name : String) : void
+      + reopen(name : String) : void
+      + action(name : String, action : Action) : void
+      + nextRound() : void
+      + endGame() : void
+      + getPlayers() : List<Player>
+      + getPlayer(name : String) : Player
+      + getRound() : int
+      + getRoundsPlayed() : int
+      + isRoundComplete() : boolean
+      + getTargetScore() : int
+      + getFlip7Size() : int
+      + getFlip7Bonus() : int
+      + isGameOver() : boolean
+      + getWinner() : Optional<Player>
+      - findPlayer(name : String) : Player
+      - activePlayer(name : String) : Player
+      - requireGameInProgress() : void
+      - roundHasActivity() : boolean
+      - findWinner(requireTarget : boolean) : Player
+    }
+
+    class Player {
+      - name : String
+      - flip7Size : int
+      - flip7Bonus : int
+      - score : int
+      - status : Status
+      - hand : List<Cards>
+      - scoreHistory : List<Integer>
+      - cardHistory : List<List<Cards>>
+      --
+      ~ Player(name : String, flip7Size : int, flip7Bonus : int)
+      + getName() : String
+      + getScore() : int
+      + getStatus() : Status
+      + getHand() : List<Cards>
+      + getScoreHistory() : List<Integer>
+      + getCardHistory() : List<List<Cards>>
+      + hasFlip7() : boolean
+      + getRoundScore() : int
+      ~ hasCard(card : Cards) : boolean
+      ~ addToHand(card : Cards) : void
+      ~ removeFromHand(card : Cards) : boolean
+      ~ consumeSecondChance() : boolean
+      ~ stay() : void
+      ~ bust() : void
+      ~ reopen() : void
+      ~ isActive() : boolean
+      ~ hasActivity() : boolean
+      ~ finishRound() : void
+    }
+
+    enum "Player.Status" as PlayerStatus {
+      ACTIVE
+      STAYED
+      BUSTED
+    }
+
+    enum Cards {
+      ZERO .. TWELVE  (NUMBER)
+      XTWO  (MULTIPLIER)
+      PTWO, PFOUR, PSIX, PEIGHT, PTEN  (BONUS)
+      FLIP_THREE, FREEZE, SECOND_CHANCE  (ACTION)
+      --
+      - value : int
+      - kind : Kind
+      --
+      + getValue() : int
+      + getKind() : Kind
+      + isNumber() : boolean
+    }
+
+    enum "Cards.Kind" as CardsKind {
+      NUMBER
+      MULTIPLIER
+      BONUS
+      ACTION
+    }
+
+    enum CardResult {
+      ADDED
+      SECOND_CHANCE_USED
+      BUSTED
+      FROZEN
+      FLIP_7
+    }
+
+    enum Action {
+      STAY
+      BUST
+    }
+  }
+
+  package "edu.utsa.cs3443.score7.model" as modelPkg #FFFFFF {
+    class GameRecord << (R,#FFB74D) record >> {
+      + playedAt : LocalDateTime
+      + rounds : int
+      + winner : String
+      + scores : List<PlayerScore>
+      --
+      + {static} from(game : Flip7Core) : GameRecord
+      + displayName() : String
+    }
+
+    class "GameRecord.PlayerScore" as PlayerScore << (R,#FFB74D) record >> {
+      + name : String
+      + score : int
+    }
+
+    class HistoryStore {
+      - file : Path
+      --
+      + HistoryStore()
+      + HistoryStore(file : Path)
+      + getFile() : Path
+      + load() : List<GameRecord>
+      + add(record : GameRecord) : void
+      + delete(record : GameRecord) : boolean
+      ~ {static} format(r : GameRecord) : String
+      ~ {static} parse(line : String) : GameRecord
+      - ensureDirectory() : void
+      - {static} encode(s : String) : String
+      - {static} decode(s : String) : String
+    }
+  }
+}
+
+class "javafx.application.Application" as FxApplication << (J,#BDBDBD) JavaFX >>
+
+' ===================================================================
+'  RELATIONSHIPS
+' ===================================================================
+
+' --- application bootstrap ---
+Main ..> SceneManager : launches
+SceneManager -up-|> FxApplication
+
+' --- View <-> Controller (fx:controller binding, @FXML fields, onAction handlers) ---
+MenuView         .. MenuController         : fx:controller
+AddPlayersView   .. AddPlayersController   : fx:controller
+ScoreTrackerView .. ScoreTrackerController : fx:controller
+ScoringView      .. ScoringController      : fx:controller
+FinalScoresView  .. FinalScoresController  : fx:controller
+HistoryView      .. HistoryController      : fx:controller
+SceneManager ..> ViewLayer : loads FXML\n+ applies style.css
+
+' --- Controllers -> SceneManager (navigation + shared state) ---
+MenuController         ..> SceneManager : switchTo()
+AddPlayersController   ..> SceneManager : setGame() / switchTo()
+ScoreTrackerController ..> SceneManager : saveFinishedGame() / switchTo()
+ScoringController      ..> SceneManager : getGame() / switchTo()
+FinalScoresController  ..> SceneManager : getGame() / switchTo()
+HistoryController      ..> SceneManager : getHistory() / switchTo()
+ScoreTrackerController ..> ScoringController : setPlayer(name)
+
+' --- Controller -> Model ---
+SceneManager o--> "0..1" Flip7Core : game
+SceneManager *--> "1" HistoryStore : history
+SceneManager ..> GameRecord : GameRecord.from(game)
+
+AddPlayersController   ..> Flip7Core : creates, addPlayer()
+ScoreTrackerController --> Flip7Core : nextRound() / endGame()
+ScoringController      --> Flip7Core : addCard() / removeCard()\nstay() / bust() / reopen()
+ScoreTrackerController ..> Player : reads
+ScoringController      ..> Player : reads
+ScoringController      ..> Cards
+FinalScoresController  ..> Flip7Core : getWinner()
+HistoryController      --> HistoryStore : load() / delete()
+HistoryController      ..> GameRecord
+
+' --- Model internals ---
+Flip7Core *--> "0..*" Player : players
+Flip7Core --> "0..1" Player : winner
+Flip7Core ..> Cards
+Flip7Core ..> CardResult : returns
+Flip7Core ..> Action
+Player +-- PlayerStatus
+Player --> "0..*" Cards : hand
+Cards +-- CardsKind
+GameRecord +-- PlayerScore
+GameRecord *--> "1..*" PlayerScore : scores
+GameRecord ..> Flip7Core : snapshot of
+HistoryStore ..> GameRecord : reads / writes\n~/.score7/history.txt
+
+legend right
+  |= Layer |= Contents |
+  |<#E8F5E9> View | FXML layouts + style.css (what the user sees) |
+  |<#E3F2FD> Controller | SceneManager (navigation + shared state)\nand one controller per screen |
+  |<#FFF3E0> Model | score7core (game rules / scoring)\nmodel (saved game history) |
+endlegend
+
+@enduml

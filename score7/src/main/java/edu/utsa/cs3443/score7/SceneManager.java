@@ -72,11 +72,13 @@ public class SceneManager extends Application {
 
         scene.getStylesheets().add(SceneManager.class.getResource("style.css").toExternalForm());
         stage.setScene(scene);
+        // put window in the top left of the screen
         stage.setX(primaryScreenBounds.getMinX());
         stage.setY(primaryScreenBounds.getMinY());
         stage.setWidth(primaryScreenBounds.getWidth());
         stage.setHeight(primaryScreenBounds.getHeight());
 //        stage.setFullScreen(true);
+        // bordered full screen
         stage.setMaximized(true);
         stage.setResizable(true);
         return loader.getController();

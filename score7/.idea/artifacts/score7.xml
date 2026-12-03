@@ -1,0 +1,10 @@
+<component name="ArtifactManager">
+  <artifact type="javafx" name="score7">
+    <output-path>$PROJECT_DIR$/out/artifacts/score7</output-path>
+    <root id="root">
+      <element id="archive" name="score7.jar">
+        <element id="module-output" name="score7" />
+      </element>
+    </root>
+  </artifact>
+</component>

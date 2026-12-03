@@ -1,0 +1,156 @@
+@startuml score7-mvc-simple
+' Flip 7 Score Tracker: MVC overview with each class's variables (methods left out)
+
+title Flip 7 Score Tracker: MVC Overview
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam defaultFontName Arial
+skinparam package {
+  FontSize 16
+  FontStyle bold
+}
+hide empty members
+hide circle
+
+package "VIEW\n(FXML screens)" #E8F5E9 {
+  class "menu-view" as MenuView
+  class "add-players-view" as AddPlayersView
+  class "score-tracker-view" as ScoreTrackerView
+  class "scoring-view" as ScoringView
+  class "final-scores-view" as FinalScoresView
+  class "history-view" as HistoryView
+}
+
+package "CONTROLLER" #E3F2FD {
+  class SceneManager <<switches screens, holds shared state>> {
+    - stage : Stage
+    - game : Flip7Core
+    - pendingNames : List<String>
+    - history : HistoryStore
+    - lastSaveError : String
+    - WIDTH : double
+    - HEIGHT : double
+  }
+
+  class MenuController
+
+  class AddPlayersController {
+    - MAX_NAME_LENGTH : int
+    - playerList : VBox
+    - scrollPane : ScrollPane
+    - errorLabel : Label
+    - overlay : StackPane
+    - deleteNameLabel : Label
+    - pendingDelete : HBox
+  }
+
+  class ScoreTrackerController {
+    - game : Flip7Core
+    - pendingAction : Runnable
+    - roundLabel : Label
+    - playerList : VBox
+    - overlay : StackPane
+    - dialogTitle : Label
+    - dialogText : Label
+    - confirmButton : Button
+  }
+
+  class ScoringController {
+    - game : Flip7Core
+    - playerName : String
+    - buttons : Map<Cards, ToggleButton>
+    - GRID : Cards[]
+    - NUMBER_COLORS : String[]
+    - COLUMNS : int
+    - nameLabel : Label
+    - scoreLabel : Label
+    - flip7Label : Label
+    - errorLabel : Label
+    - cardGrid : GridPane
+    - bustToggle : ToggleButton
+    - freezeToggle : ToggleButton
+  }
+
+  class FinalScoresController {
+    - winnerLabel : Label
+    - errorLabel : Label
+    - scoreList : VBox
+  }
+
+  class HistoryController {
+    - store : HistoryStore
+    - selected : GameRecord
+    - DATE : DateTimeFormatter
+    - TIME : DateTimeFormatter
+    - gameList : VBox
+    - errorLabel : Label
+    - overlay : StackPane
+    - detailTitle : Label
+    - detailText : Label
+  }
+}
+
+package "MODEL" #FFF3E0 {
+  class Flip7Core <<game rules + scoring>> {
+    - players : List<Player>
+    - targetScore : int
+    - flip7Size : int
+    - flip7Bonus : int
+    - round : int
+    - winner : Player
+    - gameOver : boolean
+  }
+
+  class Player {
+    - name : String
+    - score : int
+    - status : Status
+    - hand : List<Cards>
+    - scoreHistory : List<Integer>
+    - cardHistory : List<List<Cards>>
+    - flip7Size : int
+    - flip7Bonus : int
+  }
+
+  class Cards <<enum>> {
+    - value : int
+    - kind : Kind
+  }
+
+  class GameRecord <<record: finished game>> {
+    + playedAt : LocalDateTime
+    + rounds : int
+    + winner : String
+    + scores : List<PlayerScore>
+  }
+
+  class HistoryStore <<saves to file>> {
+    - file : Path
+  }
+}
+
+' View <-> Controller: each screen has one controller
+MenuView         -- MenuController
+AddPlayersView   -- AddPlayersController
+ScoreTrackerView -- ScoreTrackerController
+ScoringView      -- ScoringController
+FinalScoresView  -- FinalScoresController
+HistoryView      -- HistoryController
+
+' Controller -> Model
+AddPlayersController   --> Flip7Core : starts game
+ScoreTrackerController --> Flip7Core : next round / end game
+ScoringController      --> Flip7Core : add / remove cards
+FinalScoresController  --> Flip7Core : shows winner
+HistoryController      --> HistoryStore : load / delete games
+SceneManager           --> Flip7Core : current game
+SceneManager           --> HistoryStore : save finished game
+
+' Model internals
+Flip7Core "1" *-- "many" Player
+Player --> Cards : hand
+HistoryStore --> GameRecord : stores
+
+@enduml
